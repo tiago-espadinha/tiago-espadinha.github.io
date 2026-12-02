@@ -80,4 +80,4 @@ npm run cv:clean  # removes cv/build/
 
 It needs Node and a TeX distribution with `latexmk` and `pdflatex` (TeX Live, for example). Commit the updated `assets/tiago_simoes-cv_*.pdf` with the content change, since the site serves the PDF as a static file. The page setup and the `\entry` layout are in `cv/preamble.tex`, and the visual style is in `cv/resume.cls`.
 
-Keep each language to one page: run `npm run cv` and check the page count after an edit. The LaTeX log line `Output written on ... (1 page ...)` shows it.
+Keep each language to two pages at most: run `npm run cv` and check the page count after an edit. The LaTeX log line `Output written on ... (1 page ...)` shows it.
