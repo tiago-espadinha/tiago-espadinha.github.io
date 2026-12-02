@@ -22,8 +22,8 @@ You need Node 20.11 or later and ffmpeg on the `PATH`.
 npm install --no-save playwright   # into node_modules/, which git ignores
 npx playwright install chromium    # the browser Playwright drives
 
-node scripts/record-clips.mjs              # all four clips
-node scripts/record-clips.mjs nova simlab  # only some: teddex nova medflow simlab
+node scripts/record-clips.mjs              # all five clips
+node scripts/record-clips.mjs nova simlab  # only some: teddex nova medflow simlab gymos
 ```
 
 Each clip prints a line such as `nova: 321 frames, 15.1s -> assets/projects/nova.mp4`. The new files replace the old ones in place, so check them before committing (see [Checking a clip](#checking-a-clip)).
@@ -104,6 +104,10 @@ Prefer selectors a redesign is unlikely to break: roles and names (`getByRole("b
 ## Phone-sized projects
 
 TedDex is a phone app, so its scene uses a phone viewport (`384×640`) at `scale: 3` (frames 1152×1920). The script notices that the viewport is taller than it is wide, scales the frames to 1200 px high, and centres them on a 1920×1200 frame filled with `--color-ink-raised` (`#20244a`, the viewer's panel colour). That keeps every clip 16:10 for the page layout.
+
+## Clips with more than one part
+
+GymOS shows its phone layout and then its desktop layout, so its scene has `parts` instead of one `viewport`: each part is a complete scene (`url`, `viewport`, `scale`, `run`) recorded on its own and then joined, in order, into one clip. A part can also set `seed`, an object of `localStorage` keys (values are stored as JSON) filled on first load, for an app that opens empty for a new visitor, and `locale`. Keep every part short; the clip as a whole still has to fit the 12 to 20 s target.
 
 ## Tuning quality and size
 
