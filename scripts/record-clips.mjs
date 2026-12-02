@@ -34,6 +34,76 @@ const SIZE = {
 const BACKDROP = "#20244a"; // --color-ink-raised, around the phone-sized clip
 const CRF = 20; // lower is sharper and larger; 18 to 23 is the useful range
 
+/* ---------- GymOS: seeded data and helpers ---------- */
+
+const gymDay = (n) =>
+  new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+const gymSession = (ago, weight) => ({
+  id: `s-${ago}`,
+  planId: "p1",
+  planName: "Push day",
+  date: gymDay(ago),
+  notes: "",
+  exercises: [
+    {
+      id: "e1",
+      name: "Bench press",
+      muscleGroup: "Chest",
+      sets: [0, 1, 2].map((i) => ({
+        id: `b${i}`,
+        weight: String(weight),
+        reps: String(10 - i),
+        completed: true,
+      })),
+    },
+  ],
+});
+const GYMOS_SEED = {
+  "gym:plans": [
+    {
+      id: "p1",
+      name: "Push day",
+      desc: "",
+      exercises: [
+        { id: "e1", name: "Bench press", muscleGroup: "Chest" },
+        { id: "e2", name: "Overhead press", muscleGroup: "Shoulders" },
+        { id: "e3", name: "Incline dumbbell press", muscleGroup: "Chest" },
+      ],
+    },
+    {
+      id: "p2",
+      name: "Pull day",
+      desc: "",
+      exercises: [
+        { id: "e4", name: "Lat pulldown", muscleGroup: "Back" },
+        { id: "e5", name: "Seated row", muscleGroup: "Back" },
+      ],
+    },
+  ],
+  "gym:sessions": [
+    [56, 60],
+    [49, 60],
+    [42, 62.5],
+    [35, 62.5],
+    [28, 65],
+    [21, 65],
+    [14, 67.5],
+    [7, 67.5],
+  ].map(([ago, w]) => gymSession(ago, w)),
+};
+
+const gymNav = (s, name) =>
+  s.page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("button", { name });
+
+/** Type a value into a stepper field the way a person would. */
+async function gymField(s, label, value) {
+  await s.click(s.page.getByRole("textbox", { name: label, exact: true }));
+  await s.page.keyboard.press("Control+A");
+  await s.type(value);
+}
+
 const scenes = {
   teddex: {
     url: "https://teddex.vercel.app/",
@@ -166,6 +236,56 @@ const scenes = {
       await s.visit("https://simlab.vercel.app/reaction-diffusion/");
       await s.hold(2400);
     },
+  },
+  gymos: {
+    // Two parts joined into one clip: the phone (padded onto the 16:10 frame),
+    // then the desktop layout. Both start from the same seeded training data,
+    // since the live app opens empty for a new visitor.
+    parts: [
+      {
+        url: "https://gym-os-teal.vercel.app/",
+        viewport: {
+          width: 375,
+          height: 812,
+        },
+        scale: 3,
+        seed: GYMOS_SEED,
+        locale: "en-GB",
+        async run(s) {
+          await s.hold(300);
+          await s.click(gymNav(s, "Log"));
+          await s.hold(400);
+          await s.click(
+            s.page.getByRole("button", { name: "Start", exact: true }),
+          );
+          await s.hold(300);
+          await s.click(s.page.getByRole("button", { name: /^Bench press/ }));
+          await s.hold(300);
+          await gymField(s, "Weight", "70");
+          await s.click(s.page.getByRole("button", { name: "Set done" }));
+          await s.hold(3200);
+        },
+      },
+      {
+        url: "https://gym-os-teal.vercel.app/",
+        viewport: {
+          width: 1280,
+          height: 800,
+        },
+        scale: 1.5,
+        seed: GYMOS_SEED,
+        locale: "en-GB",
+        async run(s) {
+          await s.hold(500);
+          await s.click(gymNav(s, "Plans"));
+          await s.hold(1200);
+          await s.click(gymNav(s, "Log"));
+          await s.hold(1200);
+          await s.click(gymNav(s, "Stats"));
+          await s.hold(2400);
+        },
+      },
+    ],
   },
 };
 
@@ -424,41 +544,89 @@ const browser = await chromium.launch(
 try {
   for (const name of names) {
     const scene = scenes[name];
+    const parts = scene.parts ?? [scene];
     const dir = mkdtempSync(join(tmpdir(), `clip-${name}-`));
-    const context = await browser.newContext({
-      viewport: scene.viewport,
-      deviceScaleFactor: scene.scale,
-      colorScheme: scene.colorScheme ?? "dark",
-      reducedMotion: "no-preference",
-    });
-    await context.addInitScript(CURSOR_SCRIPT);
-    const page = await context.newPage();
-    await page.goto(scene.url, {
-      waitUntil: "networkidle",
-    });
-    await page.waitForTimeout(800); // let entrance animations finish before recording
-
-    const pixels = {
-      maxWidth: Math.round(scene.viewport.width * scene.scale),
-      maxHeight: Math.round(scene.viewport.height * scene.scale),
-    };
-    const rec = await startRecorder(page, dir, pixels);
     const started = Date.now();
-    await scene.run(makeStage(page, rec));
-    const result = await rec.stop();
-    await context.close();
+    const files = [];
+    let frameCount = 0;
+    let secs = 0;
+
+    for (const [i, part] of parts.entries()) {
+      const context = await browser.newContext({
+        viewport: part.viewport,
+        deviceScaleFactor: part.scale,
+        colorScheme: part.colorScheme ?? "dark",
+        locale: part.locale,
+        reducedMotion: "no-preference",
+      });
+      await context.addInitScript(CURSOR_SCRIPT);
+      if (part.seed) {
+        // Fills storage on the first load only, so what the scene saves stays.
+        await context.addInitScript((seed) => {
+          for (const [key, value] of Object.entries(seed))
+            if (localStorage.getItem(key) === null)
+              localStorage.setItem(key, JSON.stringify(value));
+        }, part.seed);
+      }
+      const page = await context.newPage();
+      await page.goto(part.url, {
+        waitUntil: "networkidle",
+      });
+      await page.waitForTimeout(800); // let entrance animations finish before recording
+
+      const pixels = {
+        maxWidth: Math.round(part.viewport.width * part.scale),
+        maxHeight: Math.round(part.viewport.height * part.scale),
+      };
+      const rec = await startRecorder(page, dir, pixels);
+      await part.run(makeStage(page, rec));
+      const result = await rec.stop();
+      await context.close();
+
+      const file =
+        parts.length > 1
+          ? join(dir, `part${i}.mp4`)
+          : join(OUT_DIR, `${name}.mp4`);
+      const fit =
+        part.viewport.width / part.viewport.height < 1 ? "pad" : "fill";
+      encode(result, dir, file, fit, part.crf ?? scene.crf ?? CRF);
+      files.push(file);
+      frameCount += result.frames.length;
+      secs += result.end - result.frames[0].t;
+    }
 
     const out = join(OUT_DIR, `${name}.mp4`);
-    const fit =
-      scene.viewport.width / scene.viewport.height < 1 ? "pad" : "fill";
-    encode(result, dir, out, fit, scene.crf ?? CRF);
+    if (parts.length > 1) {
+      // Same size, frame rate and codec in every part, so they join without re-encoding.
+      const list = join(dir, "parts.txt");
+      writeFileSync(list, files.map((f) => `file '${f}'`).join("\n"));
+      execFileSync(
+        "ffmpeg",
+        [
+          "-v",
+          "error",
+          "-y",
+          "-f",
+          "concat",
+          "-safe",
+          "0",
+          "-i",
+          list,
+          "-c",
+          "copy",
+          "-movflags",
+          "+faststart",
+          out,
+        ],
+        { stdio: "inherit" },
+      );
+    }
     rmSync(dir, {
       recursive: true,
       force: true,
     });
-    const secs = (result.end - result.frames[0].t).toFixed(1);
     console.log(
-      `${name}: ${result.frames.length} frames, ${secs}s -> ${out} (took ${((Date.now() - started) / 1000).toFixed(0)}s)`,
+      `${name}: ${frameCount} frames, ${secs.toFixed(1)}s -> ${out} (took ${((Date.now() - started) / 1000).toFixed(0)}s)`,
     );
   }
 } finally {

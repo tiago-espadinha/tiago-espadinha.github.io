@@ -180,4 +180,46 @@ export const projects = [
     },
     cvStack: ["React", "TypeScript", "IndexedDB"],
   },
+  {
+    id: "gymos",
+    title: "GymOS",
+    summary: {
+      en: "A phone-first gym tracker: log a set and start the rest timer in a few taps.",
+      pt: "Um registo de treino pensado para o telemóvel: registar uma série e iniciar o descanso em poucos toques.",
+    },
+    detail: {
+      en: "Timers are stored as a start time and a target, so they stay right after a reload. Data stays in the browser and moves in and out as CSV, and the app installs and works offline.",
+      pt: "Os temporizadores guardam a hora de início e o objetivo, por isso continuam certos depois de recarregar. Os dados ficam no browser e entram e saem em CSV, e a app instala-se e funciona offline.",
+    },
+    stack: ["React 19", "TypeScript", "Recharts", "PWA", "Playwright"],
+    clip: "assets/projects/gymos.mp4",
+    layout: "phones",
+    images: [
+      {
+        src: "assets/projects/gymos-plans.webp",
+        alt: {
+          en: "GymOS plans list with Push day and Pull day, each with a Start button",
+          pt: "Lista de planos do GymOS com Push day e Pull day, cada um com um botão Start",
+        },
+      },
+      {
+        src: "assets/projects/gymos-rest.webp",
+        alt: {
+          en: "GymOS rest timer counting down from one minute, with the next bench press set below",
+          pt: "Temporizador de descanso do GymOS a contar desde um minuto, com a próxima série de supino por baixo",
+        },
+      },
+    ],
+    liveUrl: "https://gym-os-teal.vercel.app/",
+    liveLabel: {
+      en: "Open the app",
+      pt: "Abrir a app",
+    },
+    codeUrl: "https://github.com/tiago-espadinha/GymOS",
+    cv: {
+      en: "Phone-first gym tracker with rest timers that survive reloads, CSV import and export, and an installable offline build.",
+      pt: "Registo de treino para telemóvel com temporizadores de descanso que sobrevivem a recarregamentos, importação e exportação CSV e versão instalável offline.",
+    },
+    cvStack: ["React", "TypeScript"],
+  },
 ];
